@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#082b59"><meta name="description" content="Sistema administrativo de sorteios Worldcell"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Worldcell"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Worldcell | Sorteio</title>
+<style>
+:root{--navy:#082b59;--blue:#1268c4;--bg:#f3f7fc;--line:#dce6f1;--muted:#65788f;--ink:#172b45}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,Arial,sans-serif}
+header{background:linear-gradient(120deg,#061d3d,#0d4e93);color:white;padding:20px max(18px,calc((100vw - 1150px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}.sub{font-size:13px;color:var(--muted);margin:5px 0 16px}.brand small{color:#c7def7}
+main{max-width:1150px;margin:24px auto;padding:0 18px}.panel,.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 4px 18px #16395d0a}
+.login{max-width:420px;margin:9vh auto}.grid{display:grid;grid-template-columns:350px 1fr;gap:16px;align-items:start}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.stat span{display:block;color:var(--muted);font-size:13px}.stat strong{font-size:26px;color:var(--navy)}
+h2{font-size:18px;color:var(--navy);margin:0 0 5px}label{display:block;font-weight:650;font-size:13px;margin:12px 0 6px}
+input{width:100%;padding:12px;border:1px solid #cbd8e7;border-radius:9px;font:inherit}input:focus{outline:2px solid #b9d8fa;border-color:var(--blue)}
+button{border:0;border-radius:9px;padding:11px 14px;font:600 14px system-ui;cursor:pointer}.primary{background:var(--blue);color:white}.secondary{background:#eaf3ff;color:var(--navy)}.danger{background:#fff0f0;color:#a22}.full{width:100%;margin-top:16px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.toolbar input{flex:1;min-width:180px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf1f6;font-size:13px}th{color:var(--muted);background:#f8fafd}.num{font-size:16px;font-weight:800;color:var(--blue)}
+.drawbox{margin-top:14px;padding:14px;border:1px solid #d7e8ff;border-radius:12px;background:#f8fbff}.winner{font-size:18px;font-weight:800;color:var(--navy);margin-top:10px}.note{background:#f0f6ff;border:1px solid #d7e8ff;color:#345575;border-radius:9px;padding:10px;font-size:12px;margin-top:13px}
+.hidden{display:none!important}.status{font-size:13px;color:#d9eaff}.empty{text-align:center;padding:25px;color:var(--muted)}
+footer{max-width:1150px;margin:20px auto;padding:0 18px;color:var(--muted);font-size:12px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.stats .stat:last-child{grid-column:span 2}}
+</style>
+</head>
+<body>
+<header><div class="brand"><h1>WORLDCELL</h1><small>Sorteio de Clientes</small></div><div><span class="status" id="status">Configure a conexão para começar</span> <button class="secondary hidden" id="logout">Sair</button></div></header>
+<main>
+<section class="panel login" id="setup">
+<h2>Configuração inicial</h2><p class="sub">Conecte o aplicativo ao banco de dados online da Worldcell.</p>
+<label>URL do projeto Supabase</label><input id="sburl" placeholder="https://seuprojeto.supabase.co">
+<label>Chave pública (anon/publishable)</label><input id="sbkey" placeholder="Chave pública do projeto">
+<button class="primary full" id="connect" type="button">Conectar</button>
+<p id="connectmsg" class="sub" role="status" aria-live="polite"></p>
+<div class="note">Essas informações são encontradas em Supabase → Project Settings → API. Nunca coloque a chave service_role aqui.</div>
+</section>
+<section class="panel login hidden" id="login">
+<h2>Acesso administrativo</h2><p class="sub">Entre com o único login administrador da loja.</p>
+<label>E-mail</label><input id="email" type="email" autocomplete="username" placeholder="seu@email.com">
+<label>Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha">
+<button class="primary full" id="signin">Entrar</button><p class="sub" id="loginmsg"></p>
+</section>
+<section id="app" class="hidden">
+<div class="stats"><div class="stat"><span>Participações</span><strong id="total">0</strong></div><div class="stat"><span>Números emitidos</span><strong id="issued">0</strong></div><div class="stat"><span>Próximo número</span><strong id="next">0001</strong></div></div>
+<div class="grid">
+<div class="panel"><h2>Nova participação</h2><p class="sub">Uma compra = um número da sorte.</p>
+<form id="form">
+<label>Nome do cliente *</label><input id="name" required maxlength="120">
+<label>CPF *</label><input id="cpf" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00">
+<label>WhatsApp com DDD *</label><input id="phone" required inputmode="tel" placeholder="(55) 99999-9999">
+<label>Produto comprado *</label><input id="product" required maxlength="160" placeholder="Ex.: iPhone 15 128 GB">
+<label>Data da compra *</label><input id="date" type="date" required>
+<button class="primary full">Cadastrar e preparar WhatsApp</button></form>
+<div class="note">O número é reservado no banco online e compartilhado entre os dispositivos. Confirme o envio no WhatsApp.</div></div>
+<div class="panel"><h2>Participantes</h2><p class="sub">Lista centralizada de todas as participações.</p>
+<div class="toolbar"><input id="search" placeholder="Buscar cliente, telefone ou número"><button class="secondary" id="refresh">Atualizar lista</button><button class="secondary" id="csv">Exportar CSV</button></div>
+<div class="drawbox"><h2>Realizar sorteio</h2><p class="sub">Defina a data do sorteio. O botão será liberado nessa data.</p><label>Data do sorteio</label><input id="drawdate" type="date"><button class="primary full" id="draw" type="button">Realizar sorteio</button><button class="danger full" id="resetdraw" type="button">Zerar sorteios</button><p class="sub" id="drawstatus" aria-live="polite"></p><div id="winner" class="winner"></div><div id="winneractions" class="toolbar hidden"><button class="primary" id="notifywinner" type="button">Avisar ganhador pelo WhatsApp</button><button class="secondary" id="sharewinner" type="button">Compartilhar resultado</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>CPF</th><th>Produto</th><th>WhatsApp</th><th>Data</th><th></th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty">Nenhuma participação cadastrada.</div></div><p class="sub" id="result"></p></div>
+</div></section>
+</main><footer>Worldcell • Sistema de acesso administrativo único. Mantenha o e-mail e a senha protegidos.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+let sb=null, records=[], lastWinner=null;
+const $=id=>document.getElementById(id);
+function fmt(n){return String(n).padStart(4,'0')}
+function digits(s){return String(s||'').replace(/\D/g,'')}
+function brl(v){return v==null?'—':Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function money(v){if(!v)return null;return Number(String(v).replace(/\./g,'').replace(',','.'))}
+function titleName(value){return String(value||'').trim().toLocaleLowerCase('pt-BR').replace(/(^|[\s-])([a-zá-ú])/g,(m,a,b)=>a+b.toLocaleUpperCase('pt-BR'))}
+function phoneUrl(p){let d=digits(p.phone);if(d.length===10||d.length===11)d='55'+d;let msg=`Olá, ${titleName(p.customer_name)}!\n\nObrigado por comprar na Worldcell!\n\nSeu número da sorte para o nosso sorteio é: *${fmt(p.ticket_number)}*.\n\nGuarde este número e boa sorte!\n\nWorldcell — Agradecemos pela preferência!`;window.open('https://wa.me/'+d+'?text='+encodeURIComponent(msg),'_blank')}
+async function load(){
+ const status=$('result'); status.textContent='Carregando participantes…';
+ try{
+   const {data,error}=await sb.from('entries').select('ticket_number,customer_name,cpf,product_name,phone,purchase_date').order('ticket_number',{ascending:false});
+   if(error) throw error;
+   records=Array.isArray(data)?data:[];
+   render();
+   status.textContent=records.length?`${records.length} participação(ões) carregada(s) do banco online.`:'Nenhuma participação encontrada no banco online.';
+ }catch(error){
+   records=[]; render();
+   status.textContent='Não foi possível carregar os participantes: '+(error.message||String(error))+' — verifique a política SELECT/RLS da tabela public.entries.';
+ }
+}
+function render(){ $('total').textContent=records.length;$('issued').textContent=records.length;$('next').textContent=fmt(records.reduce((m,r)=>Math.max(m,r.ticket_number),0)+1);
+let q=$('search').value.trim().toLowerCase();let list=records.filter(r=>String(r.customer_name||'').toLowerCase().includes(q)||String(r.phone||'').toLowerCase().includes(q)||String(r.product_name||'').toLowerCase().includes(q)||fmt(r.ticket_number).includes(q));$('rows').innerHTML='';$('empty').classList.toggle('hidden',list.length>0);
+list.forEach(r=>{let tr=document.createElement('tr');[fmt(r.ticket_number),r.customer_name,r.cpf,r.product_name,r.phone,r.purchase_date].forEach((v,i)=>{let td=document.createElement('td');td.textContent=v??'—';if(i===0)td.className='num';tr.append(td)});let td=document.createElement('td'),wa=document.createElement('button'),del=document.createElement('button');wa.className='secondary';wa.textContent='WhatsApp';wa.onclick=()=>phoneUrl({phone:r.phone,customer_name:r.customer_name,ticket_number:r.ticket_number});del.className='danger';del.textContent='Excluir';del.style.marginLeft='6px';del.onclick=()=>deleteEntry(r);td.append(wa,del);tr.append(td);$('rows').append(tr)})}
+async function deleteEntry(r){
+ if(!confirm(`Excluir a participação nº ${fmt(r.ticket_number)} de ${r.customer_name}? Esta ação não poderá ser desfeita.`))return;
+ const result=$('result');result.textContent='Excluindo participação…';
+ try{
+  const {data,error}=await sb.rpc('delete_worldcell_entry',{p_ticket_number:r.ticket_number});
+  if(error)throw error;
+  await load();
+  result.textContent=`Participação nº ${fmt(r.ticket_number)} excluída com sucesso.`;
+ }catch(err){result.textContent='Não foi possível excluir: '+(err.message||String(err));}
+}
+async function connect(){
+ let url=$('sburl').value.trim(),key=$('sbkey').value.trim();
+ const msg=$('connectmsg'); msg.textContent='';
+ if(!url||!key){msg.textContent='Preencha os dois campos: Project URL e Publishable key.';return;}
+ if(!/^https:\/\/[a-zA-Z0-9-]+\.supabase\.co\/?$/.test(url)){msg.textContent='A URL parece incorreta. Copie o Project URL completo do Supabase, começando com https://';return;}
+ if(!key.startsWith('sb_publishable_') && !key.startsWith('eyJ')){msg.textContent='Confira a chave: use a Publishable key (ou a chave anon antiga), nunca a Secret key.';return;}
+ if(!window.supabase || !window.supabase.createClient){msg.textContent='A biblioteca de conexão não carregou. Verifique sua internet, atualize a página (Ctrl+F5) e tente novamente.';return;}
+ try{
+   sb=window.supabase.createClient(url.replace(/\/$/,''),key);
+   localStorage.setItem('wc_sb_url',url.replace(/\/$/,''));
+   localStorage.setItem('wc_sb_key',key);
+   $('setup').classList.add('hidden');$('login').classList.remove('hidden');$('status').textContent='Conexão configurada';
+ }catch(err){msg.textContent='Não foi possível conectar: '+(err.message||String(err));}
+}
+function init(url,key){
+ try{
+   if(!window.supabase || !window.supabase.createClient) throw new Error('Biblioteca Supabase não carregou. Verifique a internet e atualize a página.');
+   sb=window.supabase.createClient(url,key);
+   $('setup').classList.add('hidden');$('login').classList.remove('hidden');$('status').textContent='Conexão configurada';
+ }catch(err){$('setup').classList.remove('hidden');$('connectmsg').textContent=err.message||String(err);}
+}
+$('connect').addEventListener('click',connect);
+const savedUrl=localStorage.getItem('wc_sb_url'),savedKey=localStorage.getItem('wc_sb_key');if(savedUrl&&savedKey)init(savedUrl,savedKey);
+$('signin').onclick=async()=>{ $('loginmsg').textContent='Entrando…';let {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){$('loginmsg').textContent=error.message;return}await checkSession()};
+async function checkSession(){let {data}=await sb.auth.getSession();if(data.session){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');$('status').textContent='Administrador conectado';$('search').value='';await load()}}
+$('logout').onclick=async()=>{await sb.auth.signOut();$('app').classList.add('hidden');$('login').classList.remove('hidden');$('logout').classList.add('hidden');$('status').textContent='Sessão encerrada'};
+if(sb)checkSession();
+$('form').onsubmit=async e=>{e.preventDefault();let phone=$('phone').value.trim();if(digits(phone).length<10)return alert('Informe o telefone com DDD.');let payload={customer_name:$('name').value.trim(),cpf:digits($('cpf').value),phone,product_name:$('product').value.trim(),purchase_date:$('date').value};let {data,error}=await sb.rpc('create_worldcell_entry',payload);if(error){alert('Não foi possível cadastrar: '+error.message);return}await load();$('form').reset();$('date').value=new Date().toISOString().slice(0,10);phoneUrl({phone,customer_name:payload.customer_name,ticket_number:Array.isArray(data)?data[0]:data});};
+$('search').oninput=render;$('refresh').onclick=()=>load();
+$('cpf').addEventListener('input',e=>{let v=digits(e.target.value).slice(0,11);e.target.value=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');});
+$('csv').onclick=()=>{let rows=[['Numero da sorte','Nome','CPF','Produto','WhatsApp','Data'],...records.map(r=>[fmt(r.ticket_number),r.customer_name,r.cpf??'',r.product_name??'',r.phone,r.purchase_date])];let csv='\\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='worldcell-participantes.csv';a.click();URL.revokeObjectURL(a.href)};
+$('drawdate').value='';
+function winnerMessage(w){return `🎉🏆 PARABÉNS! VOCÊ É O GRANDE GANHADOR DA WORLDCELL! 🏆🎉\n\nOlá, ${titleName(w.customer_name)}!\n\nTemos uma notícia incrível: você foi o ganhador do nosso sorteio!\n\n🎟️ Seu número da sorte: *${fmt(w.ticket_number)}*\n\nEntre em contato conosco pelo WhatsApp para combinarmos a entrega do seu prêmio.\n\nObrigado por confiar na Worldcell!\n\n📱 WORLDCELL — Sua próxima conquista começa aqui!`}
+function shareWinnerMessage(w){return `🏆🎉 RESULTADO DO SORTEIO WORLDCELL! 🎉🏆\n\nParabéns a ${titleName(w.customer_name)}, grande ganhador(a)!\nNúmero da sorte: ${fmt(w.ticket_number)}\n\nObrigado a todos que participaram! Continue acompanhando a Worldcell para as próximas novidades.\n\n📱 WORLDCELL — Sua próxima conquista começa aqui!`}
+async function notifyWinner(){if(!lastWinner)return;try{const {data,error}=await sb.from('entries').select('phone').eq('ticket_number',lastWinner.ticket_number).maybeSingle();if(error)throw error;if(!data?.phone){alert('Não foi possível localizar o WhatsApp deste ganhador.');return}let d=digits(data.phone);if(d.length===10||d.length===11)d='55'+d;window.open('https://wa.me/'+d+'?text='+encodeURIComponent(winnerMessage(lastWinner)),'_blank');}catch(e){alert('Erro ao preparar mensagem: '+(e.message||e))}}
+function shareWinner(){if(!lastWinner)return;window.open('https://wa.me/?text='+encodeURIComponent(shareWinnerMessage(lastWinner)),'_blank')}
+$('notifywinner').onclick=notifyWinner;$('sharewinner').onclick=shareWinner;
+async function runDraw(){const date=$('drawdate').value;const status=$('drawstatus');const winner=$('winner');winner.textContent='';$('winneractions').classList.add('hidden');lastWinner=null;status.textContent='';if(!date){status.textContent='Informe a data programada do sorteio.';return}const today=new Date();const localToday=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);if(date>localToday){status.textContent='O sorteio só poderá ser realizado na data definida ou depois dela.';return}if(!records.length){status.textContent='Não há participantes cadastrados.';return}if(!confirm('Confirmar a realização do sorteio? O resultado ficará registrado. Você poderá realizar outros sorteios na mesma data.'))return;const btn=$('draw');btn.disabled=true;btn.textContent='Sorteando…';try{const {data,error}=await sb.rpc('draw_worldcell_winner',{p_draw_date:date});if(error)throw error;const w=Array.isArray(data)?data[0]:data;if(!w)throw new Error('O banco não retornou o ganhador.');lastWinner=w;winner.textContent=`🏆 GANHADOR: ${w.customer_name} — Nº ${fmt(w.ticket_number)}`;$('winneractions').classList.remove('hidden');status.textContent=`Sorteio realizado em ${new Date().toLocaleDateString('pt-BR')}. Produto: ${w.product_name||'—'}.`; $('result').textContent=winner.textContent+' '+status.textContent;btn.textContent='Sorteio realizado';}catch(err){status.textContent=err.message||'Não foi possível realizar o sorteio.';btn.disabled=false;btn.textContent='Realizar sorteio'}}
+$('draw').onclick=runDraw;
+async function resetDraws(){
+ if(!confirm('ATENÇÃO: isso apagará todos os resultados e registros de sorteios. Os participantes e seus números da sorte NÃO serão apagados nem alterados. Deseja continuar?'))return;
+ const btn=$('resetdraw');const status=$('drawstatus');btn.disabled=true;btn.textContent='Zerando sorteios…';status.textContent='';
+ try{
+  const {data,error}=await sb.rpc('reset_worldcell_draws');
+  if(error)throw error;
+  $('winner').textContent='';$('winneractions').classList.add('hidden');lastWinner=null;
+  $('result').textContent='';
+  $('draw').disabled=false;$('draw').textContent='Realizar sorteio';
+  status.textContent=`Sorteios zerados com sucesso. ${Number(data)||0} resultado(s) removido(s). Os participantes e números foram mantidos.`;
+ }catch(err){status.textContent='Não foi possível zerar os sorteios: '+(err.message||String(err));}
+ finally{btn.disabled=false;btn.textContent='Zerar sorteios';}
+}
+$('resetdraw').onclick=resetDraws;
+$('date').value=new Date().toISOString().slice(0,10);
+window.addEventListener('error',ev=>{const el=$('connectmsg');if(el && !$('setup').classList.contains('hidden'))el.textContent='Erro no aplicativo: '+(ev.message||'falha de execução')+'. Atualize a página e tente novamente.';});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err =>
+      console.warn('Não foi possível ativar o modo instalável:', err)
+    );
+  });
+}
+</script></body></html>

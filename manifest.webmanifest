@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Worldcell | Sorteio",
+  "short_name": "Worldcell",
+  "description": "Sistema administrativo de sorteios Worldcell",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f7fc",
+  "theme_color": "#082b59",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
